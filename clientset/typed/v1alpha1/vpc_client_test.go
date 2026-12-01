@@ -81,3 +81,53 @@ func TestVpcGetAndNotFound(t *testing.T) {
 		t.Fatalf("err = %v, want not found", err)
 	}
 }
+
+// VPCs belong to a datacenter: the same name differs between datacenters, a call without a datacenter answers for
+// "default-dc", a registered datacenter without a VPC answers an empty list, and an unknown one is refused.
+func TestVpcListIsPerDatacenter(t *testing.T) {
+	srv, cs := newVpcTestClient(t)
+	srv.SeedVpcIn("pranay-dc", "default", "10.10.0.0/16", convert.DevVpcSubnet{Name: "default", SubnetCIDR: "10.10.0.0/24", VlanID: "800"})
+	srv.AddDatacenter("empty-dc")
+	api := cs.V1alpha1().Vpcs("system-catalog")
+
+	unfiltered, err := api.List(context.Background(), gpupaas.ListOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	asDefault, err := api.List(context.Background(), gpupaas.ListOptions{Datacenter: "default-dc"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(unfiltered.Items) != 2 || len(asDefault.Items) != 2 || unfiltered.Items[0].Spec.CIDR != asDefault.Items[0].Spec.CIDR {
+		t.Fatalf("a call without a datacenter must answer for default-dc: %v vs %v", unfiltered.Items, asDefault.Items)
+	}
+
+	pranay, err := api.List(context.Background(), gpupaas.ListOptions{Datacenter: "pranay-dc"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(pranay.Items) != 1 || pranay.Items[0].Metadata.Name != "default" || pranay.Items[0].Spec.CIDR != "10.10.0.0/16" ||
+		pranay.Items[0].Spec.Subnets[0].VlanID != "800" {
+		t.Fatalf("pranay-dc vpcs = %+v", pranay.Items)
+	}
+	// the same name "default" holds other data in default-dc
+	if asDefault.Items[0].Metadata.Name != "default" || asDefault.Items[0].Spec.Subnets[0].VlanID != "1004" {
+		t.Fatalf("default-dc default vpc = %+v", asDefault.Items[0])
+	}
+
+	empty, err := api.List(context.Background(), gpupaas.ListOptions{Datacenter: "empty-dc"})
+	if err != nil || len(empty.Items) != 0 {
+		t.Fatalf("empty-dc = %+v, %v", empty, err)
+	}
+	if _, err := api.List(context.Background(), gpupaas.ListOptions{Datacenter: "no-such-dc"}); err == nil {
+		t.Fatal("an unknown datacenter must be refused")
+	}
+
+	got, err := api.Get(context.Background(), "default", gpupaas.GetOptions{Datacenter: "pranay-dc"})
+	if err != nil || got.Spec.CIDR != "10.10.0.0/16" {
+		t.Fatalf("get in pranay-dc = %+v, %v", got, err)
+	}
+	if _, err := api.Get(context.Background(), "second", gpupaas.GetOptions{Datacenter: "pranay-dc"}); !gpupaas.IsNotFound(err) {
+		t.Fatalf("second is not in pranay-dc: err = %v", err)
+	}
+}

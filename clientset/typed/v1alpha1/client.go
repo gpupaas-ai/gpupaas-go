@@ -138,6 +138,9 @@ func listQuery(opts gpupaas.ListOptions) string {
 	if opts.ServiceType != "" {
 		values.Set("serviceType", opts.ServiceType)
 	}
+	if opts.Datacenter != "" {
+		values.Set("datacenter", opts.Datacenter)
+	}
 	return values.Encode()
 }
 

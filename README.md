@@ -494,16 +494,18 @@ if gpupaas.IsNotFound(err) {
 
 ### Vpc (read-only)
 
-A **Vpc** is a virtual private cloud of the organization, with its subnets nested in `spec.subnets`. A subnet exists only inside its VPC (the same name can appear in two VPCs), so a VM, bare-metal machine or cluster pool names `vpc` and `subnet` together. The platform creates VPCs during tenant onboarding; the SDK only reads them. The list is the same from every project of the organization: the project only completes the URL. A partner-level key has no single organization and the platform answers 502.
+A **Vpc** is a virtual private cloud of a **datacenter**, with its subnets nested in `spec.subnets`. A subnet exists only inside its VPC (the same name can appear in two VPCs), so a VM, bare-metal machine or cluster pool names `vpc` and `subnet` together. The platform creates VPCs during tenant onboarding; the SDK only reads them.
+
+VPCs belong to a datacenter, and the same VPC name differs between datacenters (on one controller `default` is `192.168.29.0/24` on `default-dc` and `10.10.0.0/24` on another). The record carries no datacenter, so pass it in `ListOptions.Datacenter` or `GetOptions.Datacenter` (the datacenter **name**; an ID is refused, an unknown name gives 400 "datacenter not found"). **Without it the controller answers for the default datacenter `default-dc`**, not for every datacenter. A datacenter that has not been onboarded answers an empty list. The project in the URL does not change the answer. A partner-level key has no single organization and the platform answers 502.
 
 ```go
-vpcs, err := cs.V1alpha1().Vpcs(project).List(ctx, gpupaas.ListOptions{})
+vpcs, err := cs.V1alpha1().Vpcs(project).List(ctx, gpupaas.ListOptions{Datacenter: "my-dc"})
 for _, v := range vpcs.Items {
     for _, s := range v.Spec.Subnets { fmt.Println(v.Metadata.Name, s.Name, s.CIDR) }
 }
 ```
 
-`GET /apis/dev.envmgmt.io/v1/projects/{project}/vpcs[/{name}]`.
+`GET /apis/dev.envmgmt.io/v1/projects/{project}/vpcs[/{name}]?datacenter={name}`.
 
 ---
 

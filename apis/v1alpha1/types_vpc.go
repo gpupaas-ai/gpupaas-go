@@ -20,9 +20,10 @@ type VpcSpec struct {
 	Subnets []VpcSubnet `json:"subnets,omitempty" yaml:"subnets,omitempty"`
 }
 
-// Vpc is a virtual private cloud of the organization (dev.envmgmt.io). It is read-only here: the
-// platform creates VPCs and subnets during tenant onboarding, and users cannot create them. The
-// list is the same from every project of the organization.
+// Vpc is a virtual private cloud of a datacenter (dev.envmgmt.io). It is read-only here: the platform
+// creates VPCs and subnets during tenant onboarding, and users cannot create them. The record carries no
+// datacenter: read it with the datacenter in the list or get options. The same name differs between
+// datacenters (on one controller "default" is 192.168.29.0/24 on default-dc and 10.10.0.0/24 on another).
 type Vpc struct {
 	TypeMeta `json:",inline" yaml:",inline"`
 	Metadata ObjectMeta `json:"metadata" yaml:"metadata"`
