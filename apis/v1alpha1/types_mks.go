@@ -120,16 +120,23 @@ type MKSBilling struct {
 // Anything else the backend returns is kept in Extra and sent back on update, so applying a
 // spec read from the API never drops server-owned fields.
 type MKSNodeGroup struct {
-	Name           string `json:"name,omitempty" yaml:"name,omitempty"`
-	DisplayName    string `json:"displayName,omitempty" yaml:"displayName,omitempty"`
-	Datacenter     string `json:"datacenter,omitempty" yaml:"datacenter,omitempty"`
-	OSImage        string `json:"osImage,omitempty" yaml:"osImage,omitempty"`
-	SKUName        string `json:"skuName,omitempty" yaml:"skuName,omitempty"`
-	SKUType        string `json:"skuType,omitempty" yaml:"skuType,omitempty"` // BMAAS | VMAAS, stamped from the SKU
-	SSHKey         string `json:"sshKey,omitempty" yaml:"sshKey,omitempty"`
-	ComputeType    string `json:"computeType,omitempty" yaml:"computeType,omitempty"` // CPU | GPU | CUSTOM, stamped from the SKU
-	SKUDisplayName string `json:"skuDisplayName,omitempty" yaml:"skuDisplayName,omitempty"`
-	SKUDisplayText string `json:"skuDisplayText,omitempty" yaml:"skuDisplayText,omitempty"`
+	Name        string `json:"name,omitempty" yaml:"name,omitempty"`
+	DisplayName string `json:"displayName,omitempty" yaml:"displayName,omitempty"`
+	Datacenter  string `json:"datacenter,omitempty" yaml:"datacenter,omitempty"`
+	OSImage     string `json:"osImage,omitempty" yaml:"osImage,omitempty"`
+	SKUName     string `json:"skuName,omitempty" yaml:"skuName,omitempty"`
+	SKUType     string `json:"skuType,omitempty" yaml:"skuType,omitempty"` // BMAAS | VMAAS, stamped from the SKU
+	SSHKey      string `json:"sshKey,omitempty" yaml:"sshKey,omitempty"`
+	// KubernetesVersion is the version this group's nodes run, on the control plane and on every worker
+	// pool. The control plane's is the cluster's (MKSClusterSpec.KubernetesVersion). A worker pool never
+	// runs a version above the control plane's nor more than three minor versions below it, and moves one
+	// minor version at a time. Empty on a new pool means the control plane's version; empty on an existing
+	// pool keeps it where it is unless the same write moves the control plane. Accepts "v1.34.7" or
+	// "1.34". Reads always return the resolved version.
+	KubernetesVersion string `json:"kubernetesVersion,omitempty" yaml:"kubernetesVersion,omitempty"`
+	ComputeType       string `json:"computeType,omitempty" yaml:"computeType,omitempty"` // CPU | GPU | CUSTOM, stamped from the SKU
+	SKUDisplayName    string `json:"skuDisplayName,omitempty" yaml:"skuDisplayName,omitempty"`
+	SKUDisplayText    string `json:"skuDisplayText,omitempty" yaml:"skuDisplayText,omitempty"`
 	// Network is the pool's VPC, subnet and security group. Fixed after the pool is created.
 	Network *MKSNodePoolNetwork `json:"network,omitempty" yaml:"network,omitempty"`
 	// BootDiskSizeGb is the boot disk of a virtual-machine pool. Fixed after the pool is created.

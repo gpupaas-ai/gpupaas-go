@@ -68,6 +68,12 @@ type Options struct {
 	// on the cluster itself) and a taint of its own, lists taints in another order, leaves out an empty taint value, and omits
 	// assignPublicIp when it is false. A client must not take any of that for a change.
 	PlatformAdditions bool
+	// PerPoolKubernetesVersion makes the mock follow the rules of controller builds with a Kubernetes version
+	// per pool (see poolversion.go): every pool carries its own, a worker pool stays within three minor
+	// versions below the control plane and never above it, a pool moves one minor version at a time, and
+	// UpgradeCluster takes a scope and a list of pools. A change that moves only worker pools leaves the cluster
+	// RUNNING while those pools read UPDATING, and their nodes keep the old version until the workflow ends.
+	PerPoolKubernetesVersion bool
 	// VMProfiles are the VM SKUs served under dev.envmgmt.io (GET .../vmprofiles/{name}), for a client that checks a
 	// pool's boot disk against its SKU.
 	VMProfiles []apiv1.VMProfile
@@ -151,6 +157,9 @@ type cluster struct {
 	// instance reads in progress. updateFailed is its failure message, shown afterwards.
 	busyUntil    time.Time
 	updateFailed string
+	// poolMoved holds the pools whose version the last write changed, with the version each left: until
+	// busyUntil they read UPDATING and their nodes still run it (PerPoolKubernetesVersion).
+	poolMoved map[string]string
 }
 
 // New starts a mock server.
@@ -472,6 +481,14 @@ func (s *Server) apply(w http.ResponseWriter, r *http.Request, rt route) {
 	next := convert.MKSClusterObject{APIVersion: convert.MKSAPIVersion, Kind: convert.MKSClusterKind}
 	next.Metadata = convert.DevMetadata{Name: name, Project: rt.project, Workspace: rt.workspace, Labels: in.Metadata.Labels, Annotations: in.Metadata.Annotations}
 	next.Spec = derive(in.Spec, prof)
+	var poolMoved map[string]string
+	if s.opts.PerPoolKubernetesVersion {
+		var msg string
+		if poolMoved, msg = resolvePoolVersions(held, &next.Spec); msg != "" {
+			writeErr(w, http.StatusBadRequest, msg)
+			return
+		}
+	}
 	if s.opts.PlatformAdditions {
 		next.Spec = withPlatformAdditions(next.Spec)
 		next.Metadata = withPlatformLabel(next.Metadata)
@@ -507,6 +524,7 @@ func (s *Server) apply(w http.ResponseWriter, r *http.Request, rt route) {
 		next.Version = existing.obj.Version + 1
 		next.Status = &apiv1.MKSClusterStatus{Output: existing.obj.Status.Output}
 		tl = []phaseAt{{now, "MKS_CLUSTER_STATUS_UPDATING", "Cluster update in progress", "redeploy"}}
+		poolsOnly := len(poolMoved) > 0 && held != nil && sameVersion(next.Spec.KubernetesVersion, held.KubernetesVersion)
 		updateFailed := ""
 		if s.UpdateFailure != nil {
 			updateFailed = s.UpdateFailure(name)
@@ -516,6 +534,9 @@ func (s *Server) apply(w http.ResponseWriter, r *http.Request, rt route) {
 			tl = append(tl, phaseAt{now.Add(s.opts.Step), "MKS_CLUSTER_STATUS_RUNNING", "Couldn't apply the configuration changes to cluster " + name + " because a node failed to provision. Please contact your administrator.", "deploy"})
 		} else if reason != "" {
 			tl = append(tl, phaseAt{now.Add(s.opts.Step), "MKS_CLUSTER_STATUS_ERROR", reason, "redeploy"})
+		} else if poolsOnly {
+			// A change to worker pools only never leaves RUNNING: the pools read UPDATING.
+			tl = []phaseAt{{now, "MKS_CLUSTER_STATUS_RUNNING", "Cluster is ready", "redeploy"}}
 		} else {
 			tl = append(tl, phaseAt{now.Add(s.opts.Step), "MKS_CLUSTER_STATUS_RUNNING", "Cluster is ready", "redeploy"})
 			if s.opts.Flap {
@@ -524,7 +545,7 @@ func (s *Server) apply(w http.ResponseWriter, r *http.Request, rt route) {
 					phaseAt{now.Add(3 * s.opts.Step), "MKS_CLUSTER_STATUS_RUNNING", "Cluster is ready", "redeploy"})
 			}
 		}
-		c := &cluster{obj: next, timeline: tl, busyUntil: now.Add(4 * s.opts.Step), updateFailed: updateFailed}
+		c := &cluster{obj: next, timeline: tl, busyUntil: now.Add(4 * s.opts.Step), updateFailed: updateFailed, poolMoved: poolMoved}
 		if s.opts.StaleReads > 0 {
 			c.previous, c.prevPhase, c.staleLeft = prev, prevPhase, s.opts.StaleReads
 		}
