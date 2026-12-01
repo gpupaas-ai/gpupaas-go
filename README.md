@@ -84,6 +84,7 @@ The public SDK speaks **Kubernetes-style** `gpupaas.ai/v1alpha1` objects. The re
 | MKSClusterProfile (read-only) | `MKSClusterProfile`, `MKSClusterProfileList` | `GET /apis/paas.k8smgmt.io/v3/projects/{project}/clusterprofiles[/{name}]` |
 | MKSNode (read-only) | `MKSNode`, `MKSNodeList` | `GET /apis/paas.k8smgmt.io/v3/projects/{project}/clusternodes?cluster_name={cluster}` |
 | SshKey (read-only) | `SshKey` | `GET /apis/dev.envmgmt.io/v1/projects/{project}/[workspaces/{workspace}/]sshkeys/{name}` |
+| Vpc (read-only) | `Vpc`, `VpcList` | `GET /apis/dev.envmgmt.io/v1/projects/{project}/vpcs[/{name}]` |
 | ComputeInstance (read-only) | `ComputeInstance`, `ComputeInstanceList` | `GET /apis/paas.envmgmt.io/v1/projects/{project}/[workspaces/{workspace}/]computeinstances[/{name}]?include_first_class=true`, plus the EaaS run events for `FailureLog` |
 
 Conversion lives in the `convert/` package (`ToVMInstance`, `FromBareMetal`, `FromMKSCluster`, etc.). Verbose logging shows wire HTTP payloads; returned objects are always normalized to `gpupaas.ai/v1alpha1`.
@@ -488,6 +489,21 @@ if gpupaas.IsNotFound(err) {
 ```
 
 `GET /apis/dev.envmgmt.io/v1/projects/{project}/[workspaces/{workspace}/]sshkeys/{name}`.
+
+---
+
+### Vpc (read-only)
+
+A **Vpc** is a virtual private cloud of the organization, with its subnets nested in `spec.subnets`. A subnet exists only inside its VPC (the same name can appear in two VPCs), so a VM, bare-metal machine or cluster pool names `vpc` and `subnet` together. The platform creates VPCs during tenant onboarding; the SDK only reads them. The list is the same from every project of the organization: the project only completes the URL. A partner-level key has no single organization and the platform answers 502.
+
+```go
+vpcs, err := cs.V1alpha1().Vpcs(project).List(ctx, gpupaas.ListOptions{})
+for _, v := range vpcs.Items {
+    for _, s := range v.Spec.Subnets { fmt.Println(v.Metadata.Name, s.Name, s.CIDR) }
+}
+```
+
+`GET /apis/dev.envmgmt.io/v1/projects/{project}/vpcs[/{name}]`.
 
 ---
 

@@ -26,6 +26,8 @@ const (
 
 	// SSH keys and security groups (dev.envmgmt.io), project and workspace scope. Both are created
 	// and deleted; the platform has no update for them.
+	DevProjectVpcsPath             = "/apis/dev.envmgmt.io/v1/projects/%s/vpcs"
+	DevProjectVpcPath              = "/apis/dev.envmgmt.io/v1/projects/%s/vpcs/%s"
 	DevProjectSshKeysPath          = "/apis/dev.envmgmt.io/v1/projects/%s/sshkeys"
 	DevProjectSshKeyPath           = "/apis/dev.envmgmt.io/v1/projects/%s/sshkeys/%s"
 	DevWorkspaceSshKeysPath        = "/apis/dev.envmgmt.io/v1/projects/%s/workspaces/%s/sshkeys"

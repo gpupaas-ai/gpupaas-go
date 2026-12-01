@@ -13,6 +13,7 @@ import (
 type Interface interface {
 	Workspaces(project string) WorkspaceInterface
 	SshKeys(project string) SshKeyInterface
+	Vpcs(project string) VpcInterface
 	SecurityGroups(project string) SecurityGroupInterface
 	Storages(project string) StorageInterface
 	MKSClusters(project string) MKSClusterInterface
@@ -42,6 +43,10 @@ func (c *Client) Workspaces(project string) WorkspaceInterface {
 
 func (c *Client) SshKeys(project string) SshKeyInterface {
 	return newSshKeyClient(c.rest, project, "")
+}
+
+func (c *Client) Vpcs(project string) VpcInterface {
+	return &vpcClient{rest: c.rest, project: project}
 }
 
 func (c *Client) SecurityGroups(project string) SecurityGroupInterface {

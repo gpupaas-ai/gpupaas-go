@@ -8,6 +8,7 @@ const (
 
 	KindWorkspace         = "Workspace"
 	KindSshKey            = "SshKey"
+	KindVpc               = "Vpc"
 	KindSecurityGroup     = "SecurityGroup"
 	KindStorage           = "Storage"
 	KindMKSCluster        = "MKSCluster"

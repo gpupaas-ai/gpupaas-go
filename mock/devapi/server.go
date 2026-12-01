@@ -38,6 +38,7 @@ type Server struct {
 	workspaces map[string]*convert.PaaSWorkspace // project/name
 	sshKeys    map[string]*convert.DevSshKey     // project/workspace/name
 	groups     map[string]*convert.DevSecurityGroup
+	vpcs       map[string]*convert.DevVpc // name; VPCs belong to the organization, so every project sees the same ones
 	requests   []string
 	orgs       map[string]bool
 
@@ -57,6 +58,7 @@ func New() *Server {
 		workspaces: map[string]*convert.PaaSWorkspace{},
 		sshKeys:    map[string]*convert.DevSshKey{},
 		groups:     map[string]*convert.DevSecurityGroup{},
+		vpcs:       map[string]*convert.DevVpc{},
 		orgs:       map[string]bool{},
 
 		profiles:     map[string]string{},
@@ -177,6 +179,9 @@ func (s *Server) handle(w http.ResponseWriter, r *http.Request) {
 		switch rt.kind {
 		case "sshkeys":
 			s.sshKeyRoute(w, r, rt)
+			return
+		case "vpcs":
+			s.vpcRoute(w, r, rt)
 			return
 		case "securitygroups":
 			s.groupRoute(w, r, rt)

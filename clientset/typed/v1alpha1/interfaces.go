@@ -45,6 +45,13 @@ type VMInstanceInterface interface {
 	Action(ctx context.Context, name, verb string, payload map[string]any) (*apiv1.VMInstance, error)
 }
 
+// VpcInterface reads the VPCs of the organization and the subnets inside them. It is read-only: the
+// platform creates VPCs and subnets during tenant onboarding. The list is the same from every project.
+type VpcInterface interface {
+	Get(ctx context.Context, name string, opts gpupaas.GetOptions) (*apiv1.Vpc, error)
+	List(ctx context.Context, opts gpupaas.ListOptions) (*apiv1.VpcList, error)
+}
+
 // VMProfileInterface reads the VM SKUs of a project.
 type VMProfileInterface interface {
 	Get(ctx context.Context, name string, opts gpupaas.GetOptions) (*apiv1.VMProfile, error)
