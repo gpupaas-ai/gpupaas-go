@@ -262,21 +262,22 @@ type WorkspaceInterface interface {
 	Storages(workspace string) StorageInterface
 }
 
-// SshKeyInterface manages SSH keys at project or workspace scope. The platform has no update for a
-// key: create it, and delete it to replace it. Create stores a new key and fails with a 409 if the
-// name is taken.
+// SshKeyInterface manages SSH keys at project or workspace scope. Create stores a new key and fails with a 409 if
+// the name is taken; Update applies a changed spec (the public key) to an existing one.
 type SshKeyInterface interface {
 	Create(ctx context.Context, obj *apiv1.SshKey, opts gpupaas.CreateOptions) (*apiv1.SshKey, error)
+	Update(ctx context.Context, obj *apiv1.SshKey, opts gpupaas.UpdateOptions) (*apiv1.SshKey, error)
 	Get(ctx context.Context, name string, opts gpupaas.GetOptions) (*apiv1.SshKey, error)
 	List(ctx context.Context, opts gpupaas.ListOptions) (*apiv1.SshKeyList, error)
 	Delete(ctx context.Context, name string, opts gpupaas.DeleteOptions) error
 }
 
-// SecurityGroupInterface manages security groups at project or workspace scope. The platform has no
-// update for a group: create it, and delete it to replace it. Create stores a new group and fails
-// with a 409 if the name is taken.
+// SecurityGroupInterface manages security groups at project or workspace scope. Create stores a new group and
+// fails with a 409 if the name is taken; Update applies changed rules to an existing one, also while instances
+// use it.
 type SecurityGroupInterface interface {
 	Create(ctx context.Context, obj *apiv1.SecurityGroup, opts gpupaas.CreateOptions) (*apiv1.SecurityGroup, error)
+	Update(ctx context.Context, obj *apiv1.SecurityGroup, opts gpupaas.UpdateOptions) (*apiv1.SecurityGroup, error)
 	Get(ctx context.Context, name string, opts gpupaas.GetOptions) (*apiv1.SecurityGroup, error)
 	List(ctx context.Context, opts gpupaas.ListOptions) (*apiv1.SecurityGroupList, error)
 	Delete(ctx context.Context, name string, opts gpupaas.DeleteOptions) error

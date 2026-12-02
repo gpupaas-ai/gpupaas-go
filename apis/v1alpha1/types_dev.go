@@ -35,8 +35,8 @@ func copyDevSharingSpec(s *DevSharingSpec) *DevSharingSpec {
 	return &sh
 }
 
-// SshKeySpec holds desired SSH key state. The platform has no update for an SSH key: it is created
-// and deleted, so every field is fixed once the key exists.
+// SshKeySpec holds desired SSH key state. The public key of an existing key can be changed (Update); the name and
+// the scope are fixed.
 type SshKeySpec struct {
 	Type      string          `json:"type,omitempty" yaml:"type,omitempty"`
 	Name      string          `json:"name,omitempty" yaml:"name,omitempty"`
@@ -116,8 +116,8 @@ type Rule struct {
 	Action          string `json:"action,omitempty" yaml:"action,omitempty"`
 }
 
-// SecurityGroupSpec holds desired security group state. The platform has no update for a security
-// group: it is created and deleted.
+// SecurityGroupSpec holds desired security group state. The rules of an existing group can be changed (Update);
+// the name and the scope are fixed.
 type SecurityGroupSpec struct {
 	Type    string          `json:"type,omitempty" yaml:"type,omitempty"`
 	Rules   []Rule          `json:"rules,omitempty" yaml:"rules,omitempty"`
