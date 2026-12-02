@@ -120,3 +120,36 @@ func TestMKSIntAcceptsNumbersAndQuotedStrings(t *testing.T) {
 		t.Errorf("written as %s", out)
 	}
 }
+
+// RC-57864: the cluster-level extra cloud-init is a modeled field named extraCloudInit, not a leftover in Extra.
+func TestMKSClusterSpecExtraCloudInit(t *testing.T) {
+	const script = "#cloud-config\nruncmd:\n  - echo hello\n"
+	out, err := json.Marshal(MKSClusterSpec{ExtraCloudInit: script})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var m map[string]json.RawMessage
+	_ = json.Unmarshal(out, &m)
+	if _, ok := m["extraCloudInit"]; !ok {
+		t.Fatalf("extraCloudInit missing from %s", out)
+	}
+
+	var back MKSClusterSpec
+	if err := json.Unmarshal(out, &back); err != nil {
+		t.Fatal(err)
+	}
+	if back.ExtraCloudInit != script {
+		t.Fatalf("ExtraCloudInit = %q, want %q", back.ExtraCloudInit, script)
+	}
+	if _, ok := back.Extra["extraCloudInit"]; ok {
+		t.Fatal("extraCloudInit must not be kept in Extra")
+	}
+
+	// An empty value is not written, so the SKU default stays in force.
+	out, _ = json.Marshal(MKSClusterSpec{})
+	m = nil
+	_ = json.Unmarshal(out, &m)
+	if _, ok := m["extraCloudInit"]; ok {
+		t.Fatalf("empty extraCloudInit must be omitted: %s", out)
+	}
+}

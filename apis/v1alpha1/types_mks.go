@@ -185,8 +185,12 @@ type MKSClusterSpec struct {
 	ControlPlane      *MKSNodeGroup     `json:"controlPlane,omitempty" yaml:"controlPlane,omitempty"`
 	WorkerPools       []MKSNodeGroup    `json:"workerPools" yaml:"workerPools,omitempty"`
 	Tags              map[string]string `json:"tags,omitempty" yaml:"tags,omitempty"`
-	Billing           *MKSBilling       `json:"billing,omitempty" yaml:"billing,omitempty"`
-	Sharing           *DevSharingSpec   `json:"sharing,omitempty" yaml:"sharing,omitempty"`
+	// ExtraCloudInit is cloud-init user data added to the bootstrap of every node of the cluster. It is one
+	// value for the whole cluster: the platform has no per-node or per-pool user data. Empty keeps the SKU
+	// default.
+	ExtraCloudInit string          `json:"extraCloudInit,omitempty" yaml:"extraCloudInit,omitempty"`
+	Billing        *MKSBilling     `json:"billing,omitempty" yaml:"billing,omitempty"`
+	Sharing        *DevSharingSpec `json:"sharing,omitempty" yaml:"sharing,omitempty"`
 
 	// Extra holds top-level spec fields this SDK does not model.
 	Extra map[string]json.RawMessage `json:"-" yaml:"-"`
