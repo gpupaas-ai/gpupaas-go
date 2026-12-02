@@ -132,8 +132,22 @@ func MKSSpecSatisfied(want, got apiv1.MKSClusterSpec) bool {
 		if !scalingSatisfied(p.Scaling, g.Scaling) {
 			return false
 		}
+		if !versionSatisfied(p.KubernetesVersion, g.KubernetesVersion) {
+			return false
+		}
 	}
 	return true
+}
+
+// versionSatisfied reports whether a pool runs the wanted Kubernetes version. An empty want asks for
+// nothing; "1.36" is satisfied by "v1.36.4"; a leading "v" is ignored.
+func versionSatisfied(want, got string) bool {
+	w := normalizeK8sVersion(want)
+	if w == "" {
+		return true
+	}
+	g := normalizeK8sVersion(got)
+	return g == w || strings.HasPrefix(g, w+".")
 }
 
 // scalingSatisfied compares the wanted and observed scaling of a node group. A manual group must

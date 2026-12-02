@@ -21,7 +21,23 @@ type MKSUpgradeRequest struct {
 	Blueprint        string  `json:"blueprint,omitempty"`
 	BlueprintVersion string  `json:"blueprintVersion,omitempty"`
 	CNI              *MKSCNI `json:"cni,omitempty"`
+	// Scope selects what K8sVersion applies to: MKSUpgradeScopeControlPlane or MKSUpgradeScopeNodePools.
+	// Empty upgrades the control plane together with the worker pools. With the node pools scope an empty
+	// K8sVersion means "the control plane's version": bring the pools level with it.
+	Scope string `json:"scope,omitempty"`
+	// NodePools names the worker pools the version change applies to. Empty means every worker pool. It
+	// is refused with the control plane scope. A pool named here must be able to take the version.
+	NodePools []string `json:"nodePools,omitempty"`
 }
+
+// What an upgrade's Kubernetes version applies to (MKSUpgradeRequest.Scope).
+const (
+	// MKSUpgradeScopeControlPlane upgrades the control plane only; every worker pool keeps its version.
+	MKSUpgradeScopeControlPlane = "MKS_UPGRADE_SCOPE_CONTROL_PLANE"
+	// MKSUpgradeScopeNodePools upgrades worker pools only; the control plane keeps its version, which is
+	// also the highest version a pool may be upgraded to.
+	MKSUpgradeScopeNodePools = "MKS_UPGRADE_SCOPE_NODE_POOLS"
+)
 
 // MKSMetadataPatch is the body of PATCH .../clusters/{cluster}/metadata, the fast path that edits
 // labels, annotations and tags without redeploying the cluster. A nil map leaves that field alone. A
@@ -119,6 +135,12 @@ type MKSPoolStatus struct {
 	Status   string                `json:"status,omitempty"`
 	Nodes    []MKSNodeStatusView   `json:"nodes,omitempty"`
 	Platform *MKSPlatformStatusRef `json:"platform,omitempty"`
+	// KubernetesVersion is the version this pool is declared at (its target while an upgrade runs). What
+	// each machine runs is on Nodes[].KubeVersion.
+	KubernetesVersion string `json:"kubernetesVersion,omitempty"`
+	// AvailableKubernetesVersions are the versions this pool may be upgraded to from its current one. For
+	// a worker pool they are capped at the control plane's version.
+	AvailableKubernetesVersions []string `json:"availableKubernetesVersions,omitempty"`
 }
 
 // MKSNodeStatusView is one node as the platform reports it.

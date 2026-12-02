@@ -211,6 +211,17 @@ func (s *Server) day2Update(w http.ResponseWriter, k string, c *cluster, action,
 	next := c.obj
 	next.Version++
 	next.Spec = derive(spec, prof)
+	var poolMoved map[string]string
+	if s.opts.PerPoolKubernetesVersion {
+		var msg string
+		if poolMoved, msg = resolvePoolVersions(&c.obj.Spec, &next.Spec); msg != "" {
+			writeErr(w, http.StatusBadRequest, msg)
+			return
+		}
+		if len(poolMoved) > 0 && sameVersion(next.Spec.KubernetesVersion, c.obj.Spec.KubernetesVersion) && phase == "MKS_CLUSTER_STATUS_UPGRADING" {
+			phase = "MKS_CLUSTER_STATUS_RUNNING" // worker pools only: the cluster stays RUNNING
+		}
+	}
 	if s.opts.PlatformAdditions {
 		next.Spec = withPlatformAdditions(next.Spec)
 		next.Metadata = withPlatformLabel(next.Metadata)
@@ -222,7 +233,7 @@ func (s *Server) day2Update(w http.ResponseWriter, k string, c *cluster, action,
 		{now, phase, "Cluster update in progress", action},
 		{now.Add(s.opts.Step), "MKS_CLUSTER_STATUS_RUNNING", "Cluster is ready", action},
 	}
-	s.clusters[k] = &cluster{obj: next, timeline: tl, busyUntil: now.Add(4 * s.opts.Step)}
+	s.clusters[k] = &cluster{obj: next, timeline: tl, busyUntil: now.Add(4 * s.opts.Step), poolMoved: poolMoved}
 	view, _ := s.view(s.clusters[k], false)
 	writeJSON(w, http.StatusOK, view)
 }
@@ -278,6 +289,23 @@ func (s *Server) upgrade(w http.ResponseWriter, r *http.Request, k string, c *cl
 		return
 	}
 	s.day2Update(w, k, c, "upgrade", "MKS_CLUSTER_STATUS_UPGRADING", func(spec *apiv1.MKSClusterSpec) string {
+		if s.opts.PerPoolKubernetesVersion {
+			if req.K8sVersion != "" && req.Scope != apiv1.MKSUpgradeScopeNodePools {
+				want := strings.TrimPrefix(req.K8sVersion, "v")
+				ok := false
+				for _, t := range upgradeTargets(spec.KubernetesVersion, s.profile(spec.Profile.Name)) {
+					ok = ok || want == t || strings.HasPrefix(want, t+".")
+				}
+				if !ok {
+					return fmt.Sprintf("kubernetes version %q is not an upgrade target of this cluster (valid: %s)", req.K8sVersion,
+						strings.Join(upgradeTargets(spec.KubernetesVersion, s.profile(spec.Profile.Name)), ", "))
+				}
+			}
+			if msg := retargetForUpgrade(spec, req); msg != "" {
+				return msg
+			}
+			req.K8sVersion = "" // applied above
+		}
 		if req.K8sVersion != "" {
 			want := strings.TrimPrefix(req.K8sVersion, "v")
 			ok := false
@@ -404,6 +432,18 @@ func (s *Server) status(w http.ResponseWriter, c *cluster) {
 	pool := func(g apiv1.MKSNodeGroup, hostPool, role string) apiv1.MKSPoolStatus {
 		ps := apiv1.MKSPoolStatus{Name: g.Name, SKUName: g.SKUName, SKUType: g.SKUType, ComputeType: g.ComputeType, SKUDisplayName: g.SKUDisplayName,
 			Datacenter: g.Datacenter, OSImage: g.OSImage, Scaling: g.Scaling, Labels: g.Labels, Annotations: g.Annotations, Tags: g.Tags, Status: lifecycle}
+		poolVer, nodeVer := view.Spec.KubernetesVersion, view.Spec.KubernetesVersion
+		if s.opts.PerPoolKubernetesVersion {
+			worker := hostPool != "master"
+			if worker && g.KubernetesVersion != "" {
+				poolVer, nodeVer = g.KubernetesVersion, g.KubernetesVersion
+			}
+			if from, moved := c.poolMoved[g.Name]; moved && worker && time.Now().Before(c.busyUntil) {
+				nodeVer, ps.Status = from, "UPDATING" // the upgrade is still running: the nodes keep the old version
+			}
+			ps.KubernetesVersion = poolVer
+			ps.AvailableKubernetesVersions = poolTargets(poolVer, view.Spec.KubernetesVersion, worker, s.profile(view.Spec.Profile.Name))
+		}
 		for _, t := range g.Taints {
 			if m, ok := t.(map[string]any); ok {
 				key, _ := m["key"].(string)
@@ -416,7 +456,7 @@ func (s *Server) status(w http.ResponseWriter, c *cluster) {
 			for i := int32(0); i < nodeCount(g.Scaling); i++ {
 				ps.Nodes = append(ps.Nodes, apiv1.MKSNodeStatusView{
 					Hostname: fmt.Sprintf("%s-%s-%d", view.Metadata.Name, hostPool, i), PrivateIP: fmt.Sprintf("10.0.0.%d", 10+int(i)),
-					KubeVersion: view.Spec.KubernetesVersion, OS: "ubuntu", Arch: "amd64", Roles: []string{role}, Status: "READY",
+					KubeVersion: nodeVer, OS: "ubuntu", Arch: "amd64", Roles: []string{role}, Status: "READY",
 					State: map[string]string{"DiskPressure": "false", "MemoryPressure": "false", "PIDPressure": "false", "ClusterNodeReady": "true"},
 				})
 			}

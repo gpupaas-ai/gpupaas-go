@@ -68,8 +68,12 @@ func (c *mksClusterClient) Upgrade(ctx context.Context, cluster string, req apiv
 	if err := needCluster(cluster); err != nil {
 		return nil, err
 	}
-	if req.K8sVersion == "" && req.Blueprint == "" && req.BlueprintVersion == "" && req.CNI == nil {
+	// With the node pools scope an empty version is valid: it brings the pools level with the control plane.
+	if req.K8sVersion == "" && req.Blueprint == "" && req.BlueprintVersion == "" && req.CNI == nil && req.Scope != apiv1.MKSUpgradeScopeNodePools {
 		return nil, &gpupaas.APIError{StatusCode: 400, Message: "an upgrade needs a Kubernetes version, a blueprint or a CNI"}
+	}
+	if req.Scope == apiv1.MKSUpgradeScopeControlPlane && len(req.NodePools) > 0 {
+		return nil, &gpupaas.APIError{StatusCode: 400, Message: "node pools cannot be named in a control plane upgrade"}
 	}
 	var out convert.MKSClusterObject
 	if err := c.rest.Post(ctx, c.sub(cluster, "upgrade"), req, &out); err != nil {

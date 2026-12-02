@@ -34,12 +34,14 @@ const (
 type Server struct {
 	*httptest.Server
 
-	mu         sync.Mutex
-	workspaces map[string]*convert.PaaSWorkspace // project/name
-	sshKeys    map[string]*convert.DevSshKey     // project/workspace/name
-	groups     map[string]*convert.DevSecurityGroup
-	requests   []string
-	orgs       map[string]bool
+	mu          sync.Mutex
+	workspaces  map[string]*convert.PaaSWorkspace // project/name
+	sshKeys     map[string]*convert.DevSshKey     // project/workspace/name
+	groups      map[string]*convert.DevSecurityGroup
+	vpcs        map[string]map[string]*convert.DevVpc // datacenter -> name; VPCs belong to a datacenter, the project does not matter
+	datacenters map[string]bool
+	requests    []string
+	orgs        map[string]bool
 
 	profiles       map[string]string      // storage profile name -> service type
 	storages       map[string]*storageRec // project/workspace/name
@@ -54,10 +56,12 @@ type Server struct {
 // New starts a mock server.
 func New() *Server {
 	s := &Server{
-		workspaces: map[string]*convert.PaaSWorkspace{},
-		sshKeys:    map[string]*convert.DevSshKey{},
-		groups:     map[string]*convert.DevSecurityGroup{},
-		orgs:       map[string]bool{},
+		workspaces:  map[string]*convert.PaaSWorkspace{},
+		sshKeys:     map[string]*convert.DevSshKey{},
+		groups:      map[string]*convert.DevSecurityGroup{},
+		vpcs:        map[string]map[string]*convert.DevVpc{},
+		datacenters: map[string]bool{defaultDatacenter: true},
+		orgs:        map[string]bool{},
 
 		profiles:     map[string]string{},
 		storages:     map[string]*storageRec{},
@@ -177,6 +181,9 @@ func (s *Server) handle(w http.ResponseWriter, r *http.Request) {
 		switch rt.kind {
 		case "sshkeys":
 			s.sshKeyRoute(w, r, rt)
+			return
+		case "vpcs":
+			s.vpcRoute(w, r, rt)
 			return
 		case "securitygroups":
 			s.groupRoute(w, r, rt)
