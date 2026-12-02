@@ -32,6 +32,20 @@ func (c *securityGroupClient) Create(ctx context.Context, obj *apiv1.SecurityGro
 	} else if !gpupaas.IsNotFound(err) {
 		return nil, err
 	}
+	return c.upsert(ctx, obj)
+}
+
+// Update applies a changed spec to an existing group: the same POST that creates one, which the backend treats as an
+// upsert by name. The rules of a group that instances use can be changed this way, without deleting it. Unlike
+// Create it does not check that the name is taken.
+func (c *securityGroupClient) Update(ctx context.Context, obj *apiv1.SecurityGroup, _ gpupaas.UpdateOptions) (*apiv1.SecurityGroup, error) {
+	if obj == nil {
+		return nil, &gpupaas.APIError{StatusCode: 400, Message: "security group is nil"}
+	}
+	return c.upsert(ctx, obj)
+}
+
+func (c *securityGroupClient) upsert(ctx context.Context, obj *apiv1.SecurityGroup) (*apiv1.SecurityGroup, error) {
 	scoped := *obj // the caller's object is not written to: it may be reused across clients with other scopes
 	scoped.Metadata.Project = firstNonEmpty(obj.Metadata.Project, c.project)
 	scoped.Metadata.Workspace = firstNonEmpty(obj.Metadata.Workspace, c.workspace)
