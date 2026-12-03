@@ -115,6 +115,29 @@ type MKSBilling struct {
 	Variables map[string]string `json:"variables,omitempty" yaml:"variables,omitempty"`
 }
 
+// MKSKubelet holds kubelet settings of the whole cluster.
+type MKSKubelet struct {
+	// ExtraArgs are extra kubelet command-line arguments, flag name (without dashes) to value.
+	ExtraArgs map[string]string `json:"extraArgs,omitempty" yaml:"extraArgs,omitempty"`
+}
+
+// MKSComponentOverride adds arguments and volumes to one control-plane component.
+type MKSComponentOverride struct {
+	// ExtraArgs are extra command-line arguments of the component, flag name (without dashes) to value.
+	ExtraArgs map[string]string `json:"extraArgs,omitempty" yaml:"extraArgs,omitempty"`
+	// ExtraVolumes and ExtraVolumeMounts are YAML text, as the platform stores them (a list of volumes and
+	// of volume mounts), not structured values.
+	ExtraVolumes      string `json:"extraVolumes,omitempty" yaml:"extraVolumes,omitempty"`
+	ExtraVolumeMounts string `json:"extraVolumeMounts,omitempty" yaml:"extraVolumeMounts,omitempty"`
+}
+
+// MKSComponentOverrides customizes the control-plane components. It applies to the control plane only.
+type MKSComponentOverrides struct {
+	KubeAPIServer         *MKSComponentOverride `json:"kubeApiserver,omitempty" yaml:"kubeApiserver,omitempty"`
+	KubeControllerManager *MKSComponentOverride `json:"kubeControllerManager,omitempty" yaml:"kubeControllerManager,omitempty"`
+	KubeScheduler         *MKSComponentOverride `json:"kubeScheduler,omitempty" yaml:"kubeScheduler,omitempty"`
+}
+
 // MKSNodeGroup describes the control plane or one worker pool. Fields the backend derives
 // (computeType, shape, skuDisplayName, skuDisplayText) are read back and sent unchanged.
 // Anything else the backend returns is kept in Extra and sent back on update, so applying a
@@ -151,6 +174,12 @@ type MKSNodeGroup struct {
 	Annotations  map[string]string `json:"annotations,omitempty" yaml:"annotations,omitempty"`
 	Taints       []any             `json:"taints,omitempty" yaml:"taints,omitempty"`
 	Tags         map[string]string `json:"tags,omitempty" yaml:"tags,omitempty"`
+	// Dedicated is set on the control plane: the platform's flag for a dedicated control plane. A pointer, so
+	// that false can be sent.
+	Dedicated *bool `json:"dedicated,omitempty" yaml:"dedicated,omitempty"`
+	// ComponentOverrides customizes the kube-apiserver, kube-controller-manager and kube-scheduler. It is
+	// set on the control plane only.
+	ComponentOverrides *MKSComponentOverrides `json:"componentOverrides,omitempty" yaml:"componentOverrides,omitempty"`
 
 	// Extra holds fields this SDK does not model.
 	Extra map[string]json.RawMessage `json:"-" yaml:"-"`
@@ -188,9 +217,11 @@ type MKSClusterSpec struct {
 	// ExtraCloudInit is cloud-init user data added to the bootstrap of every node of the cluster. It is one
 	// value for the whole cluster: the platform has no per-node or per-pool user data. Empty keeps the SKU
 	// default.
-	ExtraCloudInit string          `json:"extraCloudInit,omitempty" yaml:"extraCloudInit,omitempty"`
-	Billing        *MKSBilling     `json:"billing,omitempty" yaml:"billing,omitempty"`
-	Sharing        *DevSharingSpec `json:"sharing,omitempty" yaml:"sharing,omitempty"`
+	ExtraCloudInit string `json:"extraCloudInit,omitempty" yaml:"extraCloudInit,omitempty"`
+	// Kubelet holds extra kubelet arguments for every node of the cluster.
+	Kubelet *MKSKubelet     `json:"kubelet,omitempty" yaml:"kubelet,omitempty"`
+	Billing *MKSBilling     `json:"billing,omitempty" yaml:"billing,omitempty"`
+	Sharing *DevSharingSpec `json:"sharing,omitempty" yaml:"sharing,omitempty"`
 
 	// Extra holds top-level spec fields this SDK does not model.
 	Extra map[string]json.RawMessage `json:"-" yaml:"-"`
