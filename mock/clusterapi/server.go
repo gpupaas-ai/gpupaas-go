@@ -77,6 +77,8 @@ type Options struct {
 	// VMProfiles are the VM SKUs served under dev.envmgmt.io (GET .../vmprofiles/{name}), for a client that checks a
 	// pool's boot disk against its SKU.
 	VMProfiles []apiv1.VMProfile
+	// NoDeployedConfigRoute makes GET .../clusters/{c}/deployedconfig answer 403, like a controller that predates it.
+	NoDeployedConfigRoute bool
 	// NoMetadataRoute makes PATCH .../clusters/{c}/metadata answer 404, like a controller that predates it.
 	NoMetadataRoute bool
 	// ReconcileAfterMetadata makes a metadata change (PATCH .../metadata) start a node reconcile like the live
@@ -160,6 +162,11 @@ type cluster struct {
 	// poolMoved holds the pools whose version the last write changed, with the version each left: until
 	// busyUntil they read UPDATING and their nodes still run it (PerPoolKubernetesVersion).
 	poolMoved map[string]string
+	// deployed is the spec of the last run that finished; deployedAt and deployedOp say when and which run.
+	// See deployedOf.
+	deployed   *apiv1.MKSClusterSpec
+	deployedAt time.Time
+	deployedOp string
 }
 
 // New starts a mock server.
@@ -546,6 +553,7 @@ func (s *Server) apply(w http.ResponseWriter, r *http.Request, rt route) {
 			}
 		}
 		c := &cluster{obj: next, timeline: tl, busyUntil: now.Add(4 * s.opts.Step), updateFailed: updateFailed, poolMoved: poolMoved}
+		s.carryDeployed(c, existing)
 		if s.opts.StaleReads > 0 {
 			c.previous, c.prevPhase, c.staleLeft = prev, prevPhase, s.opts.StaleReads
 		}

@@ -3,6 +3,7 @@ package convert
 import (
 	"fmt"
 	"net/url"
+	"time"
 
 	apiv1 "github.com/gpupaas-ai/gpupaas-go/apis/v1alpha1"
 )
@@ -55,6 +56,30 @@ type MKSClusterObject struct {
 	Status     *apiv1.MKSClusterStatus `json:"status,omitempty"`
 	// Version is the backend revision of the cluster; it is echoed back on update.
 	Version int64 `json:"version,omitempty"`
+}
+
+// MKSDeployedConfigObject is the wire format of the deployedconfig answer.
+type MKSDeployedConfigObject struct {
+	DeployedConfig *MKSClusterObject `json:"deployedConfig,omitempty"`
+	InSync         bool              `json:"inSync"`
+	OperationID    string            `json:"operationId,omitempty"`
+	OperationType  string            `json:"operationType,omitempty"`
+	DeployedAt     string            `json:"deployedAt,omitempty"`
+}
+
+// FromMKSDeployedConfig turns the wire answer into the SDK type. A cluster with no name in the answer counts as
+// nothing deployed.
+func FromMKSDeployedConfig(in *MKSDeployedConfigObject, project, workspace string) *apiv1.MKSDeployedConfig {
+	out := &apiv1.MKSDeployedConfig{InSync: in.InSync, OperationID: in.OperationID, OperationType: in.OperationType}
+	if in.DeployedConfig != nil && in.DeployedConfig.Metadata.Name != "" {
+		out.Config = FromMKSCluster(in.DeployedConfig, project, workspace)
+	}
+	if in.DeployedAt != "" {
+		if t, err := time.Parse(time.RFC3339Nano, in.DeployedAt); err == nil {
+			out.DeployedAt = t
+		}
+	}
+	return out
 }
 
 // MKSClusterObjectList is the wire format of a cluster list response.
