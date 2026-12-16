@@ -108,6 +108,11 @@ type MKSClusterInterface interface {
 	// Status reads the status document (GET .../clusters/{cluster}/status): the declared pools joined with
 	// the nodes the platform reports, with their addresses and Kubernetes conditions.
 	Status(ctx context.Context, cluster string) (*apiv1.MKSClusterStatusView, error)
+	// DeployedConfig reads the cluster as the platform last finished deploying it (GET
+	// .../clusters/{cluster}/deployedconfig). Get returns the requested spec, which a failed or running day-2
+	// change has already replaced; this is what is actually deployed, with InSync false while they differ. A
+	// platform without the route answers 403 or 404.
+	DeployedConfig(ctx context.Context, cluster string) (*apiv1.MKSDeployedConfig, error)
 	// AuditEvents lists the audit trail of the cluster, newest first by default.
 	AuditEvents(ctx context.Context, cluster string, filter MKSAuditEventFilter) (*apiv1.MKSAuditEventList, error)
 }

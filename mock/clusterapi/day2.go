@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"reflect"
 	"sort"
 	"strconv"
 	"strings"
@@ -116,6 +117,10 @@ func (s *Server) day2(w http.ResponseWriter, r *http.Request) bool {
 		s.redeploy(w, k, c)
 	case rt.tail == "status" && r.Method == http.MethodGet:
 		s.status(w, c)
+	case rt.tail == "deployedconfig" && r.Method == http.MethodGet && s.opts.NoDeployedConfigRoute:
+		writeErr(w, http.StatusForbidden, "Permission Denied")
+	case rt.tail == "deployedconfig" && r.Method == http.MethodGet:
+		s.deployedConfig(w, c)
 	case rt.tail == "auditevents" && r.Method == http.MethodGet:
 		s.auditEvents(w, r, k)
 	default:
@@ -233,7 +238,9 @@ func (s *Server) day2Update(w http.ResponseWriter, k string, c *cluster, action,
 		{now, phase, "Cluster update in progress", action},
 		{now.Add(s.opts.Step), "MKS_CLUSTER_STATUS_RUNNING", "Cluster is ready", action},
 	}
-	s.clusters[k] = &cluster{obj: next, timeline: tl, busyUntil: now.Add(4 * s.opts.Step), poolMoved: poolMoved}
+	nc := &cluster{obj: next, timeline: tl, busyUntil: now.Add(4 * s.opts.Step), poolMoved: poolMoved}
+	s.carryDeployed(nc, c)
+	s.clusters[k] = nc
 	view, _ := s.view(s.clusters[k], false)
 	writeJSON(w, http.StatusOK, view)
 }
@@ -409,6 +416,53 @@ func (s *Server) redeploy(w http.ResponseWriter, k string, c *cluster) {
 // ---------------------------------------------------------------------------
 // Status document and audit events
 // ---------------------------------------------------------------------------
+
+// deployedOf returns the spec the platform last finished deploying and whether it equals the requested one. A
+// cluster counts as deployed when it is RUNNING, no write is still running and the last write did not fail; the
+// requested spec is then the deployed one. Until then (a write in progress, or one that failed) the spec of the
+// previous settled run is returned, or nil when nothing ever settled, as for a create that ended in ERROR.
+func (s *Server) deployedOf(c *cluster) (spec *apiv1.MKSClusterSpec, inSync bool) {
+	if c.noInfra {
+		return nil, false
+	}
+	_, phase := s.view(c, false)
+	if phase == "MKS_CLUSTER_STATUS_RUNNING" && c.updateFailed == "" && !time.Now().Before(c.busyUntil) {
+		if c.deployed == nil || !reflect.DeepEqual(*c.deployed, c.obj.Spec) {
+			sp := copySpec(c.obj.Spec)
+			c.deployed, c.deployedAt, c.deployedOp = &sp, time.Now(), c.timeline[len(c.timeline)-1].action
+		}
+		return c.deployed, true
+	}
+	return c.deployed, false
+}
+
+// carryDeployed hands the settled spec of the cluster a write replaces to the cluster that replaces it.
+func (s *Server) carryDeployed(next, old *cluster) {
+	if old == nil {
+		return
+	}
+	s.deployedOf(old)
+	next.deployed, next.deployedAt, next.deployedOp = old.deployed, old.deployedAt, old.deployedOp
+}
+
+func (s *Server) deployedConfig(w http.ResponseWriter, c *cluster) {
+	spec, inSync := s.deployedOf(c)
+	out := convert.MKSDeployedConfigObject{InSync: inSync}
+	if spec != nil {
+		cfg := c.obj
+		cfg.Spec = maskPasswords(*spec)
+		cfg.Status = nil
+		out.DeployedConfig = &cfg
+		op := c.deployedOp
+		if op == "" {
+			op = "deploy"
+		}
+		out.OperationType = op
+		out.OperationID = fmt.Sprintf("op-%s-%d", c.obj.Metadata.Name, c.obj.Version)
+		out.DeployedAt = c.deployedAt.UTC().Format(time.RFC3339Nano)
+	}
+	writeJSON(w, http.StatusOK, out)
+}
 
 func (s *Server) status(w http.ResponseWriter, c *cluster) {
 	view, phase := s.view(c, false)

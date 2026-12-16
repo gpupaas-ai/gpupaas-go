@@ -115,6 +115,17 @@ func (c *mksClusterClient) Status(ctx context.Context, cluster string) (*apiv1.M
 	return &out, nil
 }
 
+func (c *mksClusterClient) DeployedConfig(ctx context.Context, cluster string) (*apiv1.MKSDeployedConfig, error) {
+	if err := needCluster(cluster); err != nil {
+		return nil, err
+	}
+	var out convert.MKSDeployedConfigObject
+	if err := c.rest.Get(ctx, c.sub(cluster, "deployedconfig"), &out); err != nil {
+		return nil, err
+	}
+	return convert.FromMKSDeployedConfig(&out, c.project, c.workspace), nil
+}
+
 func (c *mksClusterClient) AuditEvents(ctx context.Context, cluster string, f MKSAuditEventFilter) (*apiv1.MKSAuditEventList, error) {
 	if err := needCluster(cluster); err != nil {
 		return nil, err

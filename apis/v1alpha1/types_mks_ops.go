@@ -3,6 +3,7 @@ package v1alpha1
 import (
 	"encoding/json"
 	"strings"
+	"time"
 )
 
 // Request and response types of the MKS day-2, status, audit and discovery routes of the v3.1.41
@@ -86,6 +87,22 @@ type MKSClusterHealth struct {
 	ControlPlane string            `json:"controlPlane,omitempty"`
 	NodePools    map[string]string `json:"nodePools,omitempty"`
 	Overall      string            `json:"overall,omitempty"`
+}
+
+// MKSDeployedConfig is the answer of GET .../clusters/{cluster}/deployedconfig: the cluster as the platform last
+// finished deploying it. The cluster resource itself holds the requested spec, which a day-2 change replaces at
+// once, even when the run that applies it fails. InSync is false while a change is still running or after it
+// failed, and then Config differs from the requested spec.
+type MKSDeployedConfig struct {
+	// Config is the deployed cluster. Nil when nothing has been deployed yet, for example a create that failed.
+	Config *MKSCluster `json:"-"`
+	// InSync reports whether the deployed config equals the requested one.
+	InSync bool `json:"inSync"`
+	// OperationID and OperationType name the run that produced Config, for example "deploy" or "redeploy".
+	OperationID   string `json:"operationId,omitempty"`
+	OperationType string `json:"operationType,omitempty"`
+	// DeployedAt is when that run finished. The zero time when the platform sends none.
+	DeployedAt time.Time `json:"-"`
 }
 
 // MKSClusterStatusView is the status document: the declared pools joined with the nodes the platform
