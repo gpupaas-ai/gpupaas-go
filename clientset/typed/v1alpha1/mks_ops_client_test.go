@@ -669,15 +669,27 @@ func TestMKSMockEnforcesTheReferencesRemainingRules(t *testing.T) {
 	if _, err := typed.WaitForMKSCluster(ctx, clusters, "c1", mksWait(typed.MKSClusterRunning, 2, false)); err != nil {
 		t.Fatal(err)
 	}
-	// The size of the control plane is fixed once it exists.
+	// The control plane can grow (1 to 3 nodes) but cannot shrink.
 	cur, err := clusters.Get(ctx, "c1", gpupaas.GetOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	resized := cur.DeepCopyObject().(*apiv1.MKSCluster)
-	resized.Spec.ControlPlane.Scaling.Count = 3
-	if _, err := clusters.Update(ctx, resized, gpupaas.UpdateOptions{}); apiStatus(err) != 400 || !strings.Contains(err.Error(), "can't be changed") {
-		t.Fatalf("resize of the control plane: %v", err)
+	grown := cur.DeepCopyObject().(*apiv1.MKSCluster)
+	grown.Spec.ControlPlane.Scaling.Count = 3
+	if _, err := clusters.Update(ctx, grown, gpupaas.UpdateOptions{}); err != nil {
+		t.Fatalf("growing the control plane: %v", err)
+	}
+	if _, err := typed.WaitForMKSCluster(ctx, clusters, "c1", mksWait(typed.MKSClusterRunning, 2, false)); err != nil {
+		t.Fatal(err)
+	}
+	cur, err = clusters.Get(ctx, "c1", gpupaas.GetOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	shrunk := cur.DeepCopyObject().(*apiv1.MKSCluster)
+	shrunk.Spec.ControlPlane.Scaling.Count = 1
+	if _, err := clusters.Update(ctx, shrunk, gpupaas.UpdateOptions{}); apiStatus(err) != 400 || !strings.Contains(err.Error(), "can't shrink") {
+		t.Fatalf("shrinking the control plane: %v", err)
 	}
 	// A pool of an existing cluster needs no access of its own.
 	if _, err := clusters.AddNodePool(ctx, "c1", pool("pool-a", 1)); err != nil {

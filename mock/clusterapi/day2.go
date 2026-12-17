@@ -886,8 +886,8 @@ func validateStrict(spec apiv1.MKSClusterSpec, p *apiv1.MKSClusterProfile, held 
 		if n := cp.Scaling.Count; n != 1 && n != 3 {
 			return fmt.Sprintf("controlPlane.scaling.count: the control plane has 1 or 3 nodes, got %d", n)
 		}
-		if held != nil && held.ControlPlane != nil && held.ControlPlane.Scaling != nil && held.ControlPlane.Scaling.Count != cp.Scaling.Count {
-			return "controlPlane.scaling.count: the control plane size can't be changed (convert to HA is not implemented); create the cluster with three control-plane nodes instead"
+		if held != nil && held.ControlPlane != nil && held.ControlPlane.Scaling != nil && cp.Scaling.Count < held.ControlPlane.Scaling.Count {
+			return "controlPlane.scaling.count: the control plane can't shrink; control-plane nodes can be added but not removed"
 		}
 	}
 	// The platform installs one key per cluster: a new cluster needs a node password or an SSH key on its control plane
