@@ -3,6 +3,7 @@ package v1alpha1
 import (
 	"encoding/json"
 	"strings"
+	"time"
 
 	"github.com/gpupaas-ai/gpupaas-go/runtime"
 )
@@ -74,6 +75,17 @@ func (s *BareMetalSpec) UnmarshalJSON(b []byte) error {
 	*s = BareMetalSpec(a)
 	s.Extra = extra
 	return nil
+}
+
+// BareMetalDeployedConfig is the spec the platform last finished deploying to a bare-metal instance. The instance
+// itself holds the requested spec, which a day-2 change replaces at once, even when the run that applies it fails.
+// Spec then differs from the requested one.
+type BareMetalDeployedConfig struct {
+	// Spec is the deployed spec. Write-only fields (UserPassword) and the ones the platform sets itself
+	// (ComputeInstanceID) are not part of it.
+	Spec BareMetalSpec
+	// DeployedAt is when that run finished. The zero time when the platform sends none.
+	DeployedAt time.Time
 }
 
 // BareMetalOutput is what provisioning reports about the machine.

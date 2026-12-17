@@ -3,6 +3,7 @@ package convert
 import (
 	"fmt"
 	"net/url"
+	"time"
 
 	apiv1 "github.com/gpupaas-ai/gpupaas-go/apis/v1alpha1"
 )
@@ -57,6 +58,25 @@ type BareMetalObject struct {
 	Metadata   DevMetadata            `json:"metadata"`
 	Spec       apiv1.BareMetalSpec    `json:"spec"`
 	Status     *apiv1.BareMetalStatus `json:"status,omitempty"`
+	// DeployedConfig is sent only when the request asks for it (?include_deployed_config=true) and
+	// something has been deployed.
+	DeployedConfig *BareMetalDeployedConfigObject `json:"deployedConfig,omitempty"`
+}
+
+// BareMetalDeployedConfigObject is the wire format of the deployed spec of a bare-metal instance.
+type BareMetalDeployedConfigObject struct {
+	Metadata   DevMetadata         `json:"metadata"`
+	Spec       apiv1.BareMetalSpec `json:"spec"`
+	DeployedAt time.Time           `json:"deployedAt,omitempty"`
+}
+
+// FromBareMetalDeployedConfig converts the deployed config of a wire instance. It is nil when the platform
+// sent none: nothing was deployed yet, or the platform does not know the include_deployed_config option.
+func FromBareMetalDeployedConfig(w *BareMetalObject) *apiv1.BareMetalDeployedConfig {
+	if w == nil || w.DeployedConfig == nil {
+		return nil
+	}
+	return &apiv1.BareMetalDeployedConfig{Spec: w.DeployedConfig.Spec, DeployedAt: w.DeployedConfig.DeployedAt}
 }
 
 // BareMetalObjectList is the wire format of a bare-metal list response.

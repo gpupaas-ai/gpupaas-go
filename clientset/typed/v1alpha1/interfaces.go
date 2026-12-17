@@ -24,6 +24,12 @@ type BareMetalInterface interface {
 	// Action runs a lifecycle verb (start, stop, reboot, "Reinstall OS", ...). payload may be nil.
 	// It returns once the backend accepts the action; poll Get for the result.
 	Action(ctx context.Context, name, verb string, payload map[string]any) (*apiv1.BareMetal, error)
+	// DeployedConfig reads the spec the platform last finished deploying (GET .../baremetals/{name}
+	// ?include_deployed_config=true). Get returns the requested spec, which a day-2 change replaces at once, even
+	// when the run that applies it fails; this is what the machine really has. It returns nil, without an error,
+	// when the platform sends none: nothing was deployed yet (a create that failed), or the platform is older and
+	// ignores the option. Compare it with Get to tell whether a change is still pending.
+	DeployedConfig(ctx context.Context, name string) (*apiv1.BareMetalDeployedConfig, error)
 }
 
 // VMInstanceInterface manages first-class virtual machines (dev.envmgmt.io) at project or workspace

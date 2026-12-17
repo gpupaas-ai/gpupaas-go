@@ -62,6 +62,10 @@ type Server struct {
 	FailProvision func(name string) string
 	// FailDelete makes a delete end in destroyfailed with the returned reason; the next DELETE retries.
 	FailDelete func(name string) string
+	// FailUpdate makes a day-2 update of an existing instance end failed with the returned reason (empty
+	// means success). As on the live platform, the requested spec is stored at once and the deployed
+	// spec stays what the last good run applied; the next update that succeeds deploys the requested one.
+	FailUpdate func(name string) string
 	// FailureCause returns the workflow error behind a failed instance; the mock serves it on the
 	// compute instance of the same name, with include_first_class=true.
 	FailureCause func(name string) string
@@ -93,6 +97,10 @@ type instance struct {
 	timeline []phaseAt
 	// capacityFailed marks an instance that could not get a machine.
 	capacityFailed bool
+	// deployed is the spec the last good run applied: set when the machine first runs and on each
+	// update that succeeds. deployedAt is when.
+	deployed   *apiv1.BareMetalSpec
+	deployedAt time.Time
 }
 
 // New starts a mock server.
@@ -328,6 +336,9 @@ func (s *Server) baremetals(w http.ResponseWriter, r *http.Request, rt route) {
 			writeErr(w, s.opts.NotFoundStatus, "ent: bare metal not found")
 			return
 		}
+		if r.URL.Query().Get("include_deployed_config") == "true" {
+			view.DeployedConfig = s.deployedView(in)
+		}
 		writeJSON(w, http.StatusOK, view)
 	case r.Method == http.MethodPost && rt.name == "":
 		s.apply(w, r, rt)
@@ -407,7 +418,19 @@ func (s *Server) apply(w http.ResponseWriter, r *http.Request, rt route) {
 	if existing != nil {
 		// An in-place update: the machine keeps running, only the stored spec changes.
 		next.Spec.ComputeInstanceID = existing.obj.Spec.ComputeInstanceID
+		s.settle(existing)
 		existing.obj.Metadata, existing.obj.Spec, existing.password = next.Metadata, next.Spec, password
+		if s.FailUpdate != nil && s.FailUpdate(name) != "" {
+			existing.timeline = append(existing.timeline, phaseAt{now, apiv1.BareMetalPhaseFailed, "Couldn't provision instance " + name + " due to an internal error. Please contact your administrator.", "deploy"})
+		} else {
+			spec := next.Spec
+			spec.ComputeInstanceID = ""
+			existing.deployed, existing.deployedAt = &spec, now
+			if cur, _ := s.view(existing); cur != nil && cur.Status != nil && cur.Status.Phase() == apiv1.BareMetalPhaseFailed {
+				// a retry that works: the instance is running again
+				existing.timeline = append(existing.timeline, phaseAt{now, apiv1.BareMetalPhaseRunning, "Instance " + name + " is running.", "deploy"})
+			}
+		}
 		view, _ := s.view(existing)
 		writeJSON(w, http.StatusOK, view)
 		return
@@ -434,6 +457,27 @@ func (s *Server) apply(w http.ResponseWriter, r *http.Request, rt route) {
 }
 
 // running counts the instances of a SKU that hold a machine (not failed, not gone).
+// settle records what the first successful run deployed, once the instance is up. Called with s.mu held.
+func (s *Server) settle(in *instance) {
+	if in.deployed != nil {
+		return
+	}
+	if _, status := s.view(in); status == apiv1.BareMetalPhaseRunning || status == apiv1.BareMetalPhaseStopped {
+		spec := in.obj.Spec
+		spec.ComputeInstanceID = "" // the platform sets it; the deployed block does not carry it
+		in.deployed, in.deployedAt = &spec, time.Now()
+	}
+}
+
+// deployedView is the deployedConfig block of a GET: nil until something has been deployed.
+func (s *Server) deployedView(in *instance) *convert.BareMetalDeployedConfigObject {
+	s.settle(in)
+	if in.deployed == nil {
+		return nil
+	}
+	return &convert.BareMetalDeployedConfigObject{Metadata: convert.DevMetadata{Name: in.obj.Metadata.Name}, Spec: *in.deployed, DeployedAt: in.deployedAt}
+}
+
 func (s *Server) running(project, sku string) int {
 	n := 0
 	for k, in := range s.instances {

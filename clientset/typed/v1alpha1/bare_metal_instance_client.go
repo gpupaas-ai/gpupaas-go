@@ -73,6 +73,18 @@ func (c *bareMetalClient) Get(ctx context.Context, name string, _ gpupaas.GetOpt
 	return convert.FromBareMetal(&out, c.project, c.workspace), nil
 }
 
+func (c *bareMetalClient) DeployedConfig(ctx context.Context, name string) (*apiv1.BareMetalDeployedConfig, error) {
+	if name == "" {
+		return nil, &gpupaas.APIError{StatusCode: 400, Message: "bare metal name is required"}
+	}
+	_, item, _ := c.paths()
+	var out convert.BareMetalObject
+	if err := c.rest.Get(ctx, item(name)+"?include_deployed_config=true", &out); err != nil {
+		return nil, err
+	}
+	return convert.FromBareMetalDeployedConfig(&out), nil
+}
+
 func (c *bareMetalClient) List(ctx context.Context, opts gpupaas.ListOptions) (*apiv1.BareMetalList, error) {
 	collection, _, _ := c.paths()
 	path := collection()
