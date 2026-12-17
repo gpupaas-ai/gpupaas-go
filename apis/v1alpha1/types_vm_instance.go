@@ -3,6 +3,7 @@ package v1alpha1
 import (
 	"encoding/json"
 	"strings"
+	"time"
 
 	"github.com/gpupaas-ai/gpupaas-go/runtime"
 )
@@ -91,6 +92,16 @@ type VMInstanceOutput struct {
 	PublicIP   string `json:"public_ip,omitempty" yaml:"public_ip,omitempty"`
 	ServerHost string `json:"server_host,omitempty" yaml:"server_host,omitempty"`
 	UserName   string `json:"user_name,omitempty" yaml:"user_name,omitempty"`
+}
+
+// VMDeployedConfig is the spec the platform last finished deploying to a VM. The VM resource itself holds
+// the requested spec, which a day-2 change replaces at once, even when the run that applies it fails.
+// Spec then differs from the requested one.
+type VMDeployedConfig struct {
+	// Spec is the deployed spec. Write-only fields (GuestPassword) are not part of it.
+	Spec VMInstanceSpec
+	// DeployedAt is when that run finished. The zero time when the platform sends none.
+	DeployedAt time.Time
 }
 
 // VMInstanceStatus holds the observed state. Action is the last or in-flight operation (deploy,

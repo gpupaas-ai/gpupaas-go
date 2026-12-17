@@ -43,6 +43,12 @@ type VMInstanceInterface interface {
 	// Action runs a lifecycle verb (start, stop, reboot, ...). payload may be nil. It returns once the
 	// backend accepts the action; poll Get for the result.
 	Action(ctx context.Context, name, verb string, payload map[string]any) (*apiv1.VMInstance, error)
+	// DeployedConfig reads the VM spec the platform last finished deploying (GET .../virtualmachines/{name}
+	// ?include_deployed_config=true). Get returns the requested spec, which a day-2 change replaces at once,
+	// even when the run that applies it fails; this is what the VM really has. It returns nil, without an
+	// error, when the platform sends none: nothing was deployed yet (a create that failed), or the platform
+	// is older and ignores the option. Compare it with Get to tell whether a change is still pending.
+	DeployedConfig(ctx context.Context, name string) (*apiv1.VMDeployedConfig, error)
 }
 
 // VpcInterface reads the VPCs of a datacenter and the subnets inside them. It is read-only: the platform

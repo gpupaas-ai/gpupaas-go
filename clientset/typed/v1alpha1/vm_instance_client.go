@@ -73,6 +73,18 @@ func (c *vmInstanceClient) Get(ctx context.Context, name string, _ gpupaas.GetOp
 	return convert.FromVMInstance(&out, c.project, c.workspace), nil
 }
 
+func (c *vmInstanceClient) DeployedConfig(ctx context.Context, name string) (*apiv1.VMDeployedConfig, error) {
+	if name == "" {
+		return nil, &gpupaas.APIError{StatusCode: 400, Message: "virtual machine name is required"}
+	}
+	_, item, _ := c.paths()
+	var out convert.VMInstanceObject
+	if err := c.rest.Get(ctx, item(name)+"?include_deployed_config=true", &out); err != nil {
+		return nil, err
+	}
+	return convert.FromVMDeployedConfig(&out), nil
+}
+
 func (c *vmInstanceClient) List(ctx context.Context, opts gpupaas.ListOptions) (*apiv1.VMInstanceList, error) {
 	collection, _, _ := c.paths()
 	path := collection()

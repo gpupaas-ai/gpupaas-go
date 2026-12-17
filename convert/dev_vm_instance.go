@@ -3,6 +3,7 @@ package convert
 import (
 	"fmt"
 	"net/url"
+	"time"
 
 	apiv1 "github.com/gpupaas-ai/gpupaas-go/apis/v1alpha1"
 )
@@ -57,6 +58,25 @@ type VMInstanceObject struct {
 	Metadata   DevMetadata             `json:"metadata"`
 	Spec       apiv1.VMInstanceSpec    `json:"spec"`
 	Status     *apiv1.VMInstanceStatus `json:"status,omitempty"`
+	// DeployedConfig is sent only when the request asks for it (?include_deployed_config=true) and
+	// something has been deployed.
+	DeployedConfig *VMDeployedConfigObject `json:"deployedConfig,omitempty"`
+}
+
+// VMDeployedConfigObject is the wire format of the deployed spec of a virtual machine.
+type VMDeployedConfigObject struct {
+	Metadata   DevMetadata          `json:"metadata"`
+	Spec       apiv1.VMInstanceSpec `json:"spec"`
+	DeployedAt time.Time            `json:"deployedAt,omitempty"`
+}
+
+// FromVMDeployedConfig converts the deployed config of a wire instance. It is nil when the platform
+// sent none: nothing was deployed yet, or the platform does not know the include_deployed_config option.
+func FromVMDeployedConfig(w *VMInstanceObject) *apiv1.VMDeployedConfig {
+	if w == nil || w.DeployedConfig == nil {
+		return nil
+	}
+	return &apiv1.VMDeployedConfig{Spec: w.DeployedConfig.Spec, DeployedAt: w.DeployedConfig.DeployedAt}
 }
 
 // VMInstanceObjectList is the wire format of a virtual machine list response.
